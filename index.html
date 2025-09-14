@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>減価償却費シミュレーター</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', 'Noto Sans JP', sans-serif;
+        }
+        .fade-in {
+            animation: fadeIn 0.5s ease-in-out;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body class="bg-gray-50 text-gray-800">
+
+    <div class="container mx-auto p-4 sm:p-6 lg:p-8 max-w-4xl">
+        <header class="text-center mb-8">
+            <h1 class="text-3xl sm:text-4xl font-bold text-gray-900">減価償却費シミュレーター</h1>
+            <p class="mt-2 text-gray-600">資産の減価償却費を簡単に計算します。</p>
+        </header>
+
+        <main>
+            <div class="bg-white p-6 sm:p-8 rounded-2xl shadow-lg border border-gray-200">
+                <div id="input-form">
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <!-- 取得価額 -->
+                        <div>
+                            <label for="acquisitionCost" class="block text-sm font-medium text-gray-700 mb-1">取得価額 (円)</label>
+                            <input type="number" id="acquisitionCost" name="acquisitionCost" placeholder="例: 1000000" class="w-full px-4 py-2 bg-gray-50 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition duration-200">
+                        </div>
+                        
+                        <!-- 耐用年数 -->
+                        <div>
+                            <label for="usefulLife" class="block text-sm font-medium text-gray-700 mb-1">耐用年数 (年)</label>
+                            <input type="number" id="usefulLife" name="usefulLife" placeholder="例: 10" class="w-full px-4 py-2 bg-gray-50 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition duration-200">
+                        </div>
+
+                        <!-- 計算開始年度 -->
+                         <div>
+                            <label for="startYear" class="block text-sm font-medium text-gray-700 mb-1">計算開始年度</label>
+                            <input type="number" id="startYear" name="startYear" placeholder="例: 2024" class="w-full px-4 py-2 bg-gray-50 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition duration-200">
+                        </div>
+
+                        <!-- 償却方法 -->
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">償却方法</label>
+                            <div class="flex space-x-4 mt-2">
+                                <label class="flex items-center">
+                                    <input type="radio" name="depreciationMethod" value="straight-line" checked class="h-4 w-4 text-blue-600 border-gray-300 focus:ring-blue-500">
+                                    <span class="ml-2 text-gray-800">定額法</span>
+                                </label>
+                                <label class="flex items-center">
+                                    <input type="radio" name="depreciationMethod" value="declining-balance" class="h-4 w-4 text-blue-600 border-gray-300 focus:ring-blue-500">
+                                    <span class="ml-2 text-gray-800">定率法</span>
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 計算ボタン -->
+                    <div class="mt-8 text-center">
+                        <button id="calculateBtn" class="w-full sm:w-auto bg-blue-600 text-white font-bold py-3 px-12 rounded-lg hover:bg-blue-700 focus:outline-none focus:ring-4 focus:ring-blue-300 transition duration-300 transform hover:scale-105">
+                            計算する
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- エラーメッセージ -->
+            <div id="errorMessage" class="hidden mt-6 text-center text-red-600 bg-red-100 p-4 rounded-lg"></div>
+
+            <!-- 結果表示エリア -->
+            <div id="result" class="hidden mt-8">
+                 <div class="bg-white p-6 sm:p-8 rounded-2xl shadow-lg border border-gray-200">
+                    <h2 class="text-2xl font-bold text-center mb-6">計算結果</h2>
+                    <div class="overflow-x-auto">
+                        <table class="min-w-full divide-y divide-gray-200">
+                            <thead class="bg-gray-100">
+                                <tr>
+                                    <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-600 uppercase tracking-wider">年度</th>
+                                    <th scope="col" class="px-6 py-3 text-right text-xs font-medium text-gray-600 uppercase tracking-wider">期首簿価</th>
+                                    <th scope="col" class="px-6 py-3 text-right text-xs font-medium text-gray-600 uppercase tracking-wider">減価償却費</th>
+                                    <th scope="col" class="px-6 py-3 text-right text-xs font-medium text-gray-600 uppercase tracking-wider">期末簿価</th>
+                                </tr>
+                            </thead>
+                            <tbody id="resultBody" class="bg-white divide-y divide-gray-200">
+                                <!-- 結果がここに挿入されます -->
+                            </tbody>
+                        </table>
+                    </div>
+                 </div>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        // DOM要素の取得
+        const calculateBtn = document.getElementById('calculateBtn');
+        const acquisitionCostEl = document.getElementById('acquisitionCost');
+        const usefulLifeEl = document.getElementById('usefulLife');
+        const startYearEl = document.getElementById('startYear');
+        const resultEl = document.getElementById('result');
+        const resultBody = document.getElementById('resultBody');
+        const errorMessageEl = document.getElementById('errorMessage');
+
+        // 平成19年4月1日以後に取得した減価償却資産の定率法の償却率等
+        // 出典: https://www.nta.go.jp/taxes/shiraberu/taxanswer/shotoku/2106-1.htm
+        const decliningBalanceRates = {
+            2: { rate: 1.000, guaranteeRate: 0.00000, revisedRate: 0.000 },
+            3: { rate: 0.667, guaranteeRate: 0.10816, revisedRate: 1.000 },
+            4: { rate: 0.500, guaranteeRate: 0.12499, revisedRate: 0.667 },
+            5: { rate: 0.400, guaranteeRate: 0.10800, revisedRate: 0.500 },
+            6: { rate: 0.333, guaranteeRate: 0.09911, revisedRate: 0.400 },
+            7: { rate: 0.286, guaranteeRate: 0.08632, revisedRate: 0.333 },
+            8: { rate: 0.250, guaranteeRate: 0.07938, revisedRate: 0.286 },
+            9: { rate: 0.222, guaranteeRate: 0.07510, revisedRate: 0.250 },
+            10: { rate: 0.200, guaranteeRate: 0.06552, revisedRate: 0.222 },
+            11: { rate: 0.182, guaranteeRate: 0.06554, revisedRate: 0.200 },
+            12: { rate: 0.167, guaranteeRate: 0.06249, revisedRate: 0.182 },
+            13: { rate: 0.154, guaranteeRate: 0.06154, revisedRate: 0.167 },
+            14: { rate: 0.143, guaranteeRate: 0.05831, revisedRate: 0.154 },
+            15: { rate: 0.133, guaranteeRate: 0.05499, revisedRate: 0.143 },
+            16: { rate: 0.125, guaranteeRate: 0.05199, revisedRate: 0.133 },
+            17: { rate: 0.118, guaranteeRate: 0.04942, revisedRate: 0.125 },
+            18: { rate: 0.111, guaranteeRate: 0.04689, revisedRate: 0.118 },
+            19: { rate: 0.105, guaranteeRate: 0.04452, revisedRate: 0.111 },
+            20: { rate: 0.100, guaranteeRate: 0.04230, revisedRate: 0.105 }
+            // 必要に応じてさらに追加
+        };
+
+        // 計算ボタンのクリックイベント
+        calculateBtn.addEventListener('click', () => {
+            // 入力値の取得と検証
+            const cost = parseFloat(acquisitionCostEl.value);
+            const life = parseInt(usefulLifeEl.value, 10);
+            const startYear = parseInt(startYearEl.value, 10);
+            const method = document.querySelector('input[name="depreciationMethod"]:checked').value;
+
+            if (isNaN(cost) || isNaN(life) || isNaN(startYear) || cost <= 0 || life <= 0 || startYear <= 1900) {
+                showError('有効な取得価額、耐用年数、開始年度を入力してください。');
+                return;
+            }
+
+            hideError();
+            resultBody.innerHTML = '';
+            let calculationResult = [];
+
+            // 償却方法による分岐
+            if (method === 'straight-line') {
+                calculationResult = calculateStraightLine(cost, life, startYear);
+            } else {
+                 if (!decliningBalanceRates[life]) {
+                    showError(`耐用年数${life}年の定率法データがありません。対応する耐用年数を入力してください。(2〜20年)`);
+                    return;
+                }
+                calculationResult = calculateDecliningBalance(cost, life, startYear);
+            }
+
+            // 結果の描画
+            displayResults(calculationResult);
+        });
+
+        // エラーメッセージ表示
+        function showError(message) {
+            errorMessageEl.textContent = message;
+            errorMessageEl.classList.remove('hidden');
+            resultEl.classList.add('hidden');
+        }
+
+        // エラーメッセージ非表示
+        function hideError() {
+            errorMessageEl.classList.add('hidden');
+        }
+
+        // 数値をカンマ区切りにフォーマット
+        function formatCurrency(value) {
+            return Math.round(value).toLocaleString();
+        }
+
+        // 定額法の計算
+        function calculateStraightLine(cost, life, startYear) {
+            const results = [];
+            let bookValue = cost;
+            // 定額法の償却率は 1 / 耐用年数 (小数点第3位未満切り上げ)
+            const depreciationRate = Math.ceil((1 / life) * 1000) / 1000;
+            const annualDepreciation = Math.floor(cost * depreciationRate);
+
+            for (let year = 1; year <= life; year++) {
+                const openingBookValue = bookValue;
+                let depreciation;
+
+                if (year === life) {
+                    // 最終年度は残存簿価1円を残す
+                    depreciation = bookValue - 1;
+                } else {
+                    depreciation = annualDepreciation;
+                }
+                
+                if (bookValue - depreciation < 1) {
+                     depreciation = bookValue - 1;
+                }
+
+                bookValue -= depreciation;
+
+                results.push({
+                    year: startYear + year - 1,
+                    openingBookValue: openingBookValue,
+                    depreciation: depreciation,
+                    closingBookValue: bookValue
+                });
+                
+                if (bookValue <= 1) break;
+            }
+            return results;
+        }
+
+        // 定率法の計算
+        function calculateDecliningBalance(cost, life, startYear) {
+            const results = [];
+            let bookValue = cost;
+            const rates = decliningBalanceRates[life];
+            const guaranteeAmount = Math.floor(cost * rates.guaranteeRate);
+            let usingRevisedRate = false;
+            let revisedAcquisitionCost = 0;
+
+            for (let year = 1; year <= life; year++) {
+                const openingBookValue = bookValue;
+                let depreciation = 0;
+
+                if (usingRevisedRate) {
+                    depreciation = Math.floor(revisedAcquisitionCost * rates.revisedRate);
+                } else {
+                    depreciation = Math.floor(bookValue * rates.rate);
+                    if (depreciation < guaranteeAmount) {
+                        usingRevisedRate = true;
+                        revisedAcquisitionCost = bookValue; // 切り替え時の簿価を改定取得価額とする
+                        depreciation = Math.floor(revisedAcquisitionCost * rates.revisedRate);
+                    }
+                }
+                
+                // 最終年度の調整
+                if (bookValue - depreciation < 1) {
+                    depreciation = bookValue - 1;
+                }
+                
+                bookValue -= depreciation;
+                if (bookValue < 0) bookValue = 0;
+
+                results.push({
+                    year: startYear + year - 1,
+                    openingBookValue: openingBookValue,
+                    depreciation: depreciation,
+                    closingBookValue: bookValue
+                });
+
+                if (bookValue <= 1) break;
+            }
+            return results;
+        }
+
+        // 結果をテーブルに表示
+        function displayResults(results) {
+            results.forEach(res => {
+                const row = `
+                    <tr class="fade-in">
+                        <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">${res.year}年度</td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-700 text-right">¥${formatCurrency(res.openingBookValue)}</td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm text-red-600 text-right">¥${formatCurrency(res.depreciation)}</td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900 font-semibold text-right">¥${formatCurrency(res.closingBookValue)}</td>
+                    </tr>
+                `;
+                resultBody.insertAdjacentHTML('beforeend', row);
+            });
+            resultEl.classList.remove('hidden');
+        }
+
+        // 初期値の設定
+        startYearEl.value = new Date().getFullYear();
+    </script>
+</body>
+</html>
